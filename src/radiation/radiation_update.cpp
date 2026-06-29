@@ -60,8 +60,13 @@ TaskStatus Radiation::RKUpdate(Driver *pdriver, int stage) {
   auto &rad_mask_ = pmy_pack->pcoord->excision_floor;
   Real &n_0_floor_ = n_0_floor;
 
+  auto &ergo_mask = pmy_pack->pcoord->ergosphere_mask;
+
   par_for("r_update",DevExeSpace(),0,nmb1,0,nang1,ks,ke,js,je,is,ie,
   KOKKOS_LAMBDA(int m, int n, int k, int j, int i) {
+    // ergosphere cells are handled by RKUpdateEq9
+    if (excise && ergo_mask(m,k,j,i)) return;
+
     // spatial fluxes
     Real divf_s = (flx1(m,n,k,j,i+1) - flx1(m,n,k,j,i))/mbsize.d_view(m).dx1;
     if (multi_d) {
@@ -89,6 +94,7 @@ TaskStatus Radiation::RKUpdate(Driver *pdriver, int stage) {
       if (rad_mask_(m,k,j,i) || fabs(n_0) < n_0_floor_) { i0_(m,n,k,j,i) = 0.0; }
     }
   });
+  RKUpdateEq9(pdriver, stage);
   return TaskStatus::complete;
 }
 
@@ -164,6 +170,13 @@ TaskStatus Radiation::RKUpdateEq9(Driver *pdriver, int stage) {
     Real n0  = tt(m,0,0,k,j,i);
     Real n_0 = tc(m,0,0,k,j,i)*nh_c_.d_view(n,0) + tc(m,1,0,k,j,i)*nh_c_.d_view(n,1)
              + tc(m,2,0,k,j,i)*nh_c_.d_view(n,2) + tc(m,3,0,k,j,i)*nh_c_.d_view(n,3);
+
+    // guard: apply excision before any division by n_0.  RKUpdate no longer runs on
+    // ergosphere cells, so we must replicate its excision logic here.
+    if (excise && (rad_mask_(m,k,j,i) || fabs(n_0) < n_0_floor_)) {
+      i0_(m,n,k,j,i) = 0.0;
+      return;
+    }
 
     Real Q9_old = i0_(m,n,k,j,i) / n_0;
     Real Q9_stg = i1_(m,n,k,j,i) / n_0;  // stationary tetrad: n_0 same at stage 1
