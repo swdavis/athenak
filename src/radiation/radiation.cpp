@@ -32,6 +32,7 @@ Radiation::Radiation(MeshBlockPack *ppack, ParameterInput *pin) :
     i0("i0",1,1,1,1,1),
     i1("i1",1,1,1,1,1),
     iflx("iflx",1,1,1,1,1),
+    iflx_eq9("iflx_eq9",1,1,1,1,1),
     divfa("divfa",1,1,1,1,1),
     nh_c("nh_c",1,1),
     nh_f("nh_f",1,1,1),
@@ -196,6 +197,11 @@ Radiation::Radiation(MeshBlockPack *ppack, ParameterInput *pin) :
     Kokkos::realloc(iflx.x1f,nmb,prgeo->nangles,ncells3,ncells2,ncells1);
     Kokkos::realloc(iflx.x2f,nmb,prgeo->nangles,ncells3,ncells2,ncells1);
     Kokkos::realloc(iflx.x3f,nmb,prgeo->nangles,ncells3,ncells2,ncells1);
+    if (pmy_pack->pcoord->coord_data.bh_excise) {
+      Kokkos::realloc(iflx_eq9.x1f,nmb,prgeo->nangles,ncells3,ncells2,ncells1);
+      Kokkos::realloc(iflx_eq9.x2f,nmb,prgeo->nangles,ncells3,ncells2,ncells1);
+      Kokkos::realloc(iflx_eq9.x3f,nmb,prgeo->nangles,ncells3,ncells2,ncells1);
+    }
     if (angular_fluxes) {
       Kokkos::realloc(divfa,nmb,prgeo->nangles,ncells3,ncells2,ncells1);
     }

@@ -134,9 +134,10 @@ class Radiation {
   MeshBoundaryValuesCC *pbval_i;
 
   // following only used for time-evolving flow
-  DvceArray5D<Real> i1;         // intensity at intermediate step
-  DvceFaceFld5D<Real> iflx;     // spatial fluxes on zone faces
-  DvceArray5D<Real> divfa;      // angular flux divergence
+  DvceArray5D<Real> i1;           // intensity at intermediate step
+  DvceFaceFld5D<Real> iflx;       // spatial fluxes on zone faces (Eq. 13)
+  DvceFaceFld5D<Real> iflx_eq9;   // spatial fluxes for Eq. 9 integrator (BH only)
+  DvceArray5D<Real> divfa;        // angular flux divergence
   Real dtnew;
 
   // reconstruction method
