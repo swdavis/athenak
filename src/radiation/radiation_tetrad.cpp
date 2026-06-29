@@ -72,6 +72,8 @@ void Radiation::SetOrthonormalTetrad() {
   // set tetrad components
   auto tet_c_ = tet_c;
   auto tetcov_c_ = tetcov_c;
+  auto ricci_t_ = ricci_t;
+  bool bh_excise_ = pmy_pack->pcoord->coord_data.bh_excise;
   par_for("tet_c/tetcov_c",DevExeSpace(),0,(nmb-1),0,(n3-1),0,(n2-1),0,(n1-1),
   KOKKOS_LAMBDA(int m, int k, int j, int i) {
     Real &x1min = size.d_view(m).x1min;
@@ -97,6 +99,12 @@ void Radiation::SetOrthonormalTetrad() {
         tet_c_   (m,d1,d2,k,j,i) = e[d1][d2];
         tetcov_c_(m,d1,d2,k,j,i) = e_cov[d1][d2];
       }
+    }
+    // cache time-row of Ricci matrix for ergosphere integrator (BH only)
+    if (bh_excise_) {
+      for (int a=0; a<4; ++a)
+        for (int b=0; b<4; ++b)
+          ricci_t_(m,a,b,k,j,i) = omega[0][a][b];
     }
   });
 

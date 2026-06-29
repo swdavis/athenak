@@ -19,7 +19,7 @@
 #include "geodesic-grid/geodesic_grid.hpp"
 #include "srcterms/srcterms.hpp"
 #include "radiation.hpp"
-#include "radiation/radiation_tetrad.hpp"
+// radiation_tetrad.hpp no longer needed here (ricci_t replaces on-the-fly ComputeTetrad)
 
 namespace radiation {
 //----------------------------------------------------------------------------------------
@@ -94,7 +94,7 @@ TaskStatus Radiation::RKUpdate(Driver *pdriver, int stage) {
       if (rad_mask_(m,k,j,i) || fabs(n_0) < n_0_floor_) { i0_(m,n,k,j,i) = 0.0; }
     }
   });
-  RKUpdateEq9(pdriver, stage);
+  if (excise) RKUpdateEq9(pdriver, stage);
   return TaskStatus::complete;
 }
 
@@ -143,14 +143,11 @@ TaskStatus Radiation::RKUpdateEq9(Driver *pdriver, int stage) {
   auto &flx2_eq9 = iflx_eq9.x2f;
   auto &flx3_eq9 = iflx_eq9.x3f;
 
-  auto &ergo     = pmy_pack->pcoord->ergosphere_mask;
-  bool  excise   = pmy_pack->pcoord->coord_data.bh_excise;
+  auto &ergo      = pmy_pack->pcoord->ergosphere_mask;
+  bool  excise    = pmy_pack->pcoord->coord_data.bh_excise;
   auto &rad_mask_ = pmy_pack->pcoord->excision_floor;
   Real  n_0_floor_ = n_0_floor;
-
-  auto &flat = pmy_pack->pcoord->coord_data.is_minkowski;
-  auto &spin = pmy_pack->pcoord->coord_data.bh_spin;
-  auto &size = pmy_pack->pmb->mb_size;
+  auto  ricci_t_  = ricci_t;
 
   par_for("r_update_eq9",DevExeSpace(),0,nmb1,0,nang1,ks,ke,js,je,is,ie,
   KOKKOS_LAMBDA(int m, int n, int k, int j, int i) {
@@ -190,25 +187,11 @@ TaskStatus Radiation::RKUpdateEq9(Driver *pdriver, int stage) {
 
     // --- redshift source: (n_nu/nu) * I_prim ---
     // n_nu/nu = -sum_{a,b} nh_c(a) * nh_c(b) * omega[0][a][b]  (Paper 1 Eq. 8)
-    Real &x1min = size.d_view(m).x1min; Real &x1max = size.d_view(m).x1max;
-    Real x1v = CellCenterX(i-is, indcs.nx1, x1min, x1max);
-    Real &x2min = size.d_view(m).x2min; Real &x2max = size.d_view(m).x2max;
-    Real x2v = CellCenterX(j-js, indcs.nx2, x2min, x2max);
-    Real &x3min = size.d_view(m).x3min; Real &x3max = size.d_view(m).x3max;
-    Real x3v = CellCenterX(k-ks, indcs.nx3, x3min, x3max);
-
-    Real glower[4][4], gupper[4][4];
-    ComputeMetricAndInverse(x1v, x2v, x3v, flat, spin, glower, gupper);
-    Real dgx[4][4], dgy[4][4], dgz[4][4];
-    ComputeMetricDerivatives(x1v, x2v, x3v, flat, spin, dgx, dgy, dgz);
-    Real e_tet[4][4], e_cov[4][4], omega[4][4][4];
-    ComputeTetrad(x1v, x2v, x3v, flat, spin, glower, gupper, dgx, dgy, dgz,
-                  e_tet, e_cov, omega);
-
+    // omega[0][a][b] is precomputed in ricci_t at init by SetOrthonormalTetrad()
     Real nnu_over_nu = 0.0;
     for (int a = 0; a < 4; ++a) {
       for (int b = 0; b < 4; ++b) {
-        nnu_over_nu -= nh_c_.d_view(n,a) * nh_c_.d_view(n,b) * omega[0][a][b];
+        nnu_over_nu -= nh_c_.d_view(n,a) * nh_c_.d_view(n,b) * ricci_t_(m,a,b,k,j,i);
       }
     }
     Real I_prim  = i0_(m,n,k,j,i) / (n0 * n_0);

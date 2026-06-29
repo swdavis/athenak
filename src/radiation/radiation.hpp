@@ -124,6 +124,7 @@ class Radiation {
   DvceArray5D<Real> tet_d3_x3f;       // tetrad components (subset) at x3f
   DvceArray6D<Real> na;               // n^a
   DvceArray6D<Real> norm_to_tet;      // used in transform b/w normal frame and tet frame
+  DvceArray6D<Real> ricci_t;          // omega[0][a][b]: time-row of Ricci coefficients (BH only)
   void SetOrthonormalTetrad();
 
   // intensity arrays

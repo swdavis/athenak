@@ -38,6 +38,7 @@ Radiation::Radiation(MeshBlockPack *ppack, ParameterInput *pin) :
     nh_f("nh_f",1,1,1),
     tet_c("tet_c",1,1,1,1,1,1),
     tetcov_c("tetcov_c",1,1,1,1,1,1),
+    ricci_t("ricci_t",1,1,1,1,1,1),
     tet_d1_x1f("tet_d1_x1f",1,1,1,1,1),
     tet_d2_x2f("tet_d2_x2f",1,1,1,1,1),
     tet_d3_x3f("tet_d3_x3f",1,1,1,1,1),
@@ -127,6 +128,9 @@ Radiation::Radiation(MeshBlockPack *ppack, ParameterInput *pin) :
   if (angular_fluxes) {Kokkos::realloc(na,nmb,prgeo->nangles,ncells3,ncells2,ncells1,6);}
   if (is_hydro_enabled || is_mhd_enabled) {
     Kokkos::realloc(norm_to_tet,nmb,4,4,ncells3,ncells2,ncells1);
+  }
+  if (pmy_pack->pcoord->coord_data.bh_excise) {
+    Kokkos::realloc(ricci_t,nmb,4,4,ncells3,ncells2,ncells1);
   }
   }
   SetOrthonormalTetrad();
