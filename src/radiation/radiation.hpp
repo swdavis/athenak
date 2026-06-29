@@ -156,6 +156,7 @@ class Radiation {
   TaskStatus SendFlux(Driver *d, int stage);
   TaskStatus RecvFlux(Driver *d, int stage);
   TaskStatus RKUpdate(Driver *d, int stage);
+  TaskStatus RKUpdateEq9(Driver *d, int stage);
   TaskStatus RadSrcTerms(Driver *d, int stage);
   TaskStatus RadFluidCoupling(Driver *d, int stage);
   TaskStatus RestrictI(Driver *d, int stage);
