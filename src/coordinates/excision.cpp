@@ -13,6 +13,7 @@
 #include "coordinates.hpp"
 #include "cell_locations.hpp"
 #include "coordinates/adm.hpp"
+#include "coordinates/cartesian_ks.hpp"
 #include "z4c/z4c.hpp"
 #include "z4c/fastflow.hpp"
 
@@ -260,4 +261,42 @@ void Coordinates::UpdateExcisionMasks() {
       flux(m,k,j,i) = excise;
     });
   }
+}
+
+//----------------------------------------------------------------------------------------
+//! \fn void Coordinates::SetErgosphereMask()
+//! \brief Sets ergosphere_mask = true for cells where g_{tt} > 0 (inside ergosphere).
+//! Only called when bh_excise is true (i.e., a BH spacetime is present).
+
+void Coordinates::SetErgosphereMask() {
+  auto &indcs = pmy_pack->pmesh->mb_indcs;
+  int is = indcs.is; int js = indcs.js; int ks = indcs.ks;
+  int &ng = indcs.ng;
+  int n1 = indcs.nx1 + 2*ng;
+  int n2 = (indcs.nx2 > 1)? (indcs.nx2 + 2*ng) : 1;
+  int n3 = (indcs.nx3 > 1)? (indcs.nx3 + 2*ng) : 1;
+  int nmb1 = pmy_pack->nmb_thispack - 1;
+  auto &size = pmy_pack->pmb->mb_size;
+  auto &flat = coord_data.is_minkowski;
+  auto &spin = coord_data.bh_spin;
+  auto &ergo = ergosphere_mask;
+
+  par_for("set_ergosphere", DevExeSpace(), 0, nmb1, 0, (n3-1), 0, (n2-1), 0, (n1-1),
+  KOKKOS_LAMBDA(const int m, const int k, const int j, const int i) {
+    Real &x1min = size.d_view(m).x1min;
+    Real &x1max = size.d_view(m).x1max;
+    Real x1v = CellCenterX(i-is, indcs.nx1, x1min, x1max);
+
+    Real &x2min = size.d_view(m).x2min;
+    Real &x2max = size.d_view(m).x2max;
+    Real x2v = CellCenterX(j-js, indcs.nx2, x2min, x2max);
+
+    Real &x3min = size.d_view(m).x3min;
+    Real &x3max = size.d_view(m).x3max;
+    Real x3v = CellCenterX(k-ks, indcs.nx3, x3min, x3max);
+
+    Real glower[4][4], gupper[4][4];
+    ComputeMetricAndInverse(x1v, x2v, x3v, flat, spin, glower, gupper);
+    ergo(m,k,j,i) = (glower[0][0] > 0.0);
+  });
 }
